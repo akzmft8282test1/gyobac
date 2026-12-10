@@ -1,0 +1,1230 @@
+      <!-- 탭 전환 (카메라 스캔 / 사진 업로드) -->
+      <div class="flex justify-center gap-2 mb-6">
+        <button id="tabCameraBtn" onclick="switchInputMode('camera')" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-purple-600 text-white shadow-lg shadow-purple-600/30 transition flex items-center gap-2">
+          <i class="fa-solid fa-camera"></i> 실시간 카메라 스캔
+        </button>
+        <button id="tabUploadBtn" onclick="switchInputMode('upload')" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-white/10 text-purple-200 hover:bg-white/15 transition flex items-center gap-2">
+          <i class="fa-solid fa-image"></i> 사진 선택 · 업로드
+        </button>
+      </div>
+
+      <!-- 카메라 뷰포트 영역 -->
+      <div id="cameraModeContainer" class="max-w-md mx-auto">
+        <div class="relative aspect-[3/4] sm:aspect-[4/3] w-full rounded-3xl overflow-hidden bg-slate-950 border-2 border-purple-500/40 shadow-2xl flex items-center justify-center">
+          <!-- 실시간 비디오 -->
+          <video id="webcamVideo" autoplay playsinline muted class="w-full h-full object-cover transform -scale-x-100 hidden"></video>
+          
+          <!-- 카메라 대기/오류 안내 플레이스홀더 -->
+          <div id="cameraPlaceholder" class="p-6 text-center flex flex-col items-center justify-center">
+            <div class="w-16 h-16 rounded-full bg-purple-500/20 border border-purple-400/40 flex items-center justify-center mb-3">
+              <i class="fa-solid fa-camera-retro text-2xl text-amber-300"></i>
+            </div>
+            <p id="cameraStatusText" class="text-sm font-medium text-purple-100 mb-1">카메라 연결을 준비하고 있습니다...</p>
+            <p id="cameraSubText" class="text-xs text-purple-300/80 max-w-xs leading-relaxed mb-4">
+              구글 사이트처럼 삽입된 화면에서는 카메라 권한이 차단될 수 있습니다. 아래 버튼으로 새 탭을 열면 바로 카메라가 작동합니다.
+            </p>
+            <button onclick="openInFullNewTab()" class="px-4 py-2.5 rounded-xl font-bold text-xs bg-amber-400 text-slate-950 hover:brightness-105 transition flex items-center gap-1.5 shadow-md">
+              <i class="fa-solid fa-up-right-from-square"></i> 새 탭으로 열어서 카메라 켜기
+            </button>
+          </div>
+            <p id="cameraStatusText" class="text-sm font-medium text-purple-100 mb-1">카메라 연결을 준비하고 있습니다...</p>
+            <p id="cameraSubText" class="text-xs text-purple-300/80 max-w-xs leading-relaxed">
+              구글 사이트처럼 웹캠이 차단된 페이지에서는 아래 <strong>[사진 파일 열기]</strong>를 눌러 카메라 앱으로 촬영한 사진이나 기존 셀카를 선택하세요.
+            </p>
+          </div>
+
+          <!-- 타원형 얼굴 가이드 오버레이 -->
+          <div id="faceGuideOverlay" class="hidden absolute inset-0 pointer-events-none flex items-center justify-center">
+            <svg viewBox="0 0 300 360" class="w-4/5 h-4/5 max-w-[240px] opacity-80">
+              <ellipse cx="150" cy="180" rx="95" ry="130" fill="none" stroke="#fbbf24" stroke-width="2" stroke-dasharray="8 6" />
+              <line x1="150" y1="35" x2="150" y2="325" stroke="rgba(168,85,247,0.45)" stroke-width="1" stroke-dasharray="4 4" />
+              <line x1="45" y1="145" x2="255" y2="145" stroke="rgba(168,85,247,0.45)" stroke-width="1" stroke-dasharray="4 4" />
+              <line x1="45" y1="215" x2="255" y2="215" stroke="rgba(168,85,247,0.45)" stroke-width="1" stroke-dasharray="4 4" />
+            </svg>
+            <div class="absolute bottom-3 px-3 py-1 rounded-full bg-black/65 text-[11px] text-amber-200 border border-amber-400/30">
+              얼굴을 황금 타원 안에 맞춰주세요
+            </div>
+          </div>
+
+          <!-- 스캔 진행 중 레이저 애니메이션 -->
+          <div id="scanningOverlay" class="hidden absolute inset-0 bg-purple-950/60 backdrop-blur-[2px] flex flex-col items-center justify-center z-30">
+            <div class="scan-line"></div>
+            <div class="w-20 h-20 rounded-full border-2 border-dashed border-amber-400 animate-spin-slow flex items-center justify-center mb-3">
+              <i class="fa-solid fa-yin-yang text-3xl text-amber-300"></i>
+            </div>
+            <p id="scanStepLabel" class="font-serif-kr text-base font-bold text-amber-200 tracking-wide">상정·중정·하정 관상 비율 측정 중...</p>
+            <p class="text-xs text-purple-200 mt-1">영혼의 파동 주파수를 해독하고 있습니다</p>
+          </div>
+        </div>
+
+        <!-- 카메라 컨트롤 버튼 그룹 (PC/크롬북/모바일 모두 안전하게 파일/카메라 창 열리도록 capture 제거) -->
+        <div class="mt-5 flex flex-col sm:flex-row gap-3 justify-center">
+          <button id="captureBtn" onclick="captureFromWebcam()" class="hidden flex-1 py-3.5 px-5 rounded-2xl font-bold text-sm bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 text-slate-950 shadow-lg shadow-amber-500/30 hover:brightness-105 active:scale-[0.98] transition flex items-center justify-center gap-2">
+            <i class="fa-solid fa-wand-magic-sparkles"></i> 지금 얼굴 스캔하기
+          </button>
+
+          <button onclick="document.getElementById('galleryFileInput').click()" class="flex-1 py-3.5 px-5 rounded-2xl font-bold text-sm bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-lg shadow-purple-600/30 hover:brightness-110 active:scale-[0.98] transition flex items-center justify-center gap-2">
+            <i class="fa-solid fa-camera"></i> 사진 파일 열기 / 촬영 선택
+          </button>
+
+          <button id="mirrorBtn" onclick="toggleMirror()" class="hidden py-3.5 px-4 rounded-2xl text-sm font-medium bg-white/10 text-purple-200 hover:bg-white/15 transition flex items-center justify-center gap-1.5" title="좌우 반전">
+            <i class="fa-solid fa-left-right"></i> 반전
+          </button>
+        </div>
+      </div>
+
+      <!-- 사진 업로드 영역 -->
+      <div id="uploadModeContainer" class="hidden max-w-md mx-auto">
+        <div id="dropZone" onclick="document.getElementById('galleryFileInput').click()" class="relative aspect-[4/3] w-full rounded-3xl border-2 border-dashed border-purple-400/50 hover:border-amber-400 bg-slate-950/70 hover:bg-purple-950/30 transition cursor-pointer flex flex-col items-center justify-center p-6 text-center overflow-hidden">
+          <img id="uploadedPreviewImg" alt="업로드된 얼굴 사진" class="hidden absolute inset-0 w-full h-full object-cover" />
+          <div id="uploadPromptContent" class="flex flex-col items-center">
+            <div class="w-16 h-16 rounded-2xl bg-amber-400/15 border border-amber-400/30 flex items-center justify-center mb-4">
+              <i class="fa-solid fa-cloud-arrow-up text-2xl text-amber-300"></i>
+            </div>
+            <p class="font-semibold text-base text-white mb-1">여기를 눌러 얼굴 사진을 선택하세요</p>
+            <p class="text-xs text-purple-300/80 leading-relaxed">
+              스마트폰에서는 카메라 촬영 또는 앨범 선택창이 열리며,<br/>크롬북·PC에서는 저장된 셀카 사진을 바로 불러올 수 있습니다.
+            </p>
+          </div>
+          <!-- 업로드 스캔 오버레이 -->
+          <div id="uploadScanningOverlay" class="hidden absolute inset-0 bg-purple-950/70 backdrop-blur-[2px] flex flex-col items-center justify-center z-30">
+            <div class="scan-line"></div>
+            <p class="font-serif-kr text-base font-bold text-amber-200">영혼 지문 및 업적 해독 중...</p>
+          </div>
+        </div>
+        <input id="galleryFileInput" type="file" accept="image/*" class="hidden" onchange="handleImageFileSelect(event)" />
+        
+        <div class="mt-4 flex justify-center">
+          <button onclick="document.getElementById('galleryFileInput').click()" class="w-full py-3.5 px-5 rounded-2xl font-bold text-sm bg-gradient-to-r from-amber-400 to-amber-500 text-slate-950 shadow-lg shadow-amber-500/25 hover:brightness-105 transition flex items-center justify-center gap-2">
+            <i class="fa-solid fa-folder-open"></i> 사진 선택 / 카메라 촬영하기
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 2: 상세 전생 분석 결과 화면 -->
+    <section id="resultSection" class="hidden space-y-6">
+      <!-- 메인 결과 감정서 카드 -->
+      <div class="glass-card gold-border rounded-3xl p-5 sm:p-8 relative overflow-hidden">
+        <!-- 배경 장식 문양 -->
+        <div class="absolute -right-12 -top-12 w-48 h-48 rounded-full bg-amber-400/10 blur-2xl pointer-events-none"></div>
+        <div class="absolute -left-12 -bottom-12 w-48 h-48 rounded-full bg-purple-600/15 blur-2xl pointer-events-none"></div>
+
+        <!-- 상단 배지 & 다시하기 버튼 -->
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-purple-400/20 pb-4 mb-6">
+          <div class="flex items-center gap-2">
+            <span class="px-3 py-1 rounded-full text-xs font-bold bg-amber-400/20 text-amber-300 border border-amber-400/40">
+              영혼 고유 코드 #<span id="resSoulCode">AK-8492</span>
+            </span>
+            <span id="resSyncRate" class="px-3 py-1 rounded-full text-xs font-semibold bg-purple-500/20 text-purple-200 border border-purple-400/30">
+              영혼 공명률 97.4%
+            </span>
+          </div>
+          <button onclick="resetScanner()" class="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/20 text-purple-100 transition flex items-center gap-1.5">
+            <i class="fa-solid fa-rotate-left"></i> 다른 얼굴 스캔하기
+          </button>
+        </div>
+
+        <!-- 프로필 헤더: 스캔된 얼굴 썸네일 + 전생 타이틀 -->
+        <div class="flex flex-col sm:flex-row items-center sm:items-start gap-5 sm:gap-7 mb-7">
+          <div class="relative shrink-0">
+            <div class="w-28 h-28 sm:w-32 sm:h-32 rounded-2xl overflow-hidden border-2 border-amber-400 shadow-xl shadow-amber-500/20 bg-slate-900">
+              <img id="resFaceThumb" alt="스캔된 얼굴" class="w-full h-full object-cover" />
+            </div>
+            <div id="resIconBadge" class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-purple-600 text-slate-950 flex items-center justify-center text-lg shadow-lg absolute -bottom-2 -right-2 border-2 border-slate-950">
+              <i class="fa-solid fa-crown"></i>
+            </div>
+          </div>
+
+          <div class="text-center sm:text-left flex-1">
+            <p id="resEraLocation" class="text-xs sm:text-sm font-semibold text-amber-300 tracking-wide mb-1">
+              기원전 2세기 · 실크로드 오아시스 왕국
+            </p>
+            <h2 id="resTitle" class="font-serif-kr text-2xl sm:text-4xl font-black text-white leading-tight mb-2">
+              별을 읽는 천문 대제사장
+            </h2>
+            <p id="resSubtitle" class="text-sm text-purple-200/90 font-medium leading-relaxed">
+              "밤하늘의 궤적을 해석해 가뭄으로부터 백성을 구하고 최초의 역법을 완성한 현자"
+            </p>
+          </div>
+        </div>
+
+        <!-- 관상학 3정 생체 지문 지표 바 -->
+        <div class="grid grid-cols-3 gap-2.5 sm:gap-4 mb-7 p-4 rounded-2xl bg-slate-950/60 border border-purple-400/20">
+          <div class="text-center">
+            <p class="text-[11px] text-purple-300 mb-1">상정 (지혜·통찰)</p>
+            <p id="statUpper" class="text-base sm:text-xl font-bold text-amber-300">88%</p>
+            <div class="w-full h-1.5 bg-white/10 rounded-full mt-1.5 overflow-hidden">
+              <div id="barUpper" class="h-full bg-amber-400 rounded-full" style="width: 88%"></div>
+            </div>
+          </div>
+          <div class="text-center border-x border-purple-400/15 px-2">
+            <p class="text-[11px] text-purple-300 mb-1">중정 (결단·추진)</p>
+            <p id="statMiddle" class="text-base sm:text-xl font-bold text-purple-300">92%</p>
+            <div class="w-full h-1.5 bg-white/10 rounded-full mt-1.5 overflow-hidden">
+              <div id="barMiddle" class="h-full bg-purple-400 rounded-full" style="width: 92%"></div>
+            </div>
+          </div>
+          <div class="text-center">
+            <p class="text-[11px] text-purple-300 mb-1">하정 (인덕·유산)</p>
+            <p id="statLower" class="text-base sm:text-xl font-bold text-emerald-300">85%</p>
+            <div class="w-full h-1.5 bg-white/10 rounded-full mt-1.5 overflow-hidden">
+              <div id="barLower" class="h-full bg-emerald-400 rounded-full" style="width: 85%"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 상세 서사 및 업적 그리드 -->
+        <div class="space-y-5">
+          <!-- 1. 전생의 생애 서사 -->
+          <div class="p-4 sm:p-5 rounded-2xl bg-white/[0.04] border border-white/10">
+            <h3 class="font-serif-kr text-base sm:text-lg font-bold text-amber-300 mb-2 flex items-center gap-2">
+              <i class="fa-solid fa-scroll"></i> 전생의 생애 서사
+            </h3>
+            <p id="resBiography" class="text-xs sm:text-sm text-purple-100/90 leading-relaxed"></p>
+          </div>
+
+          <!-- 2. 전생에 이룩한 3대 핵심 업적 -->
+          <div class="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-amber-500/10 to-purple-600/10 border border-amber-400/30">
+            <h3 class="font-serif-kr text-base sm:text-lg font-bold text-amber-300 mb-3.5 flex items-center gap-2">
+              <i class="fa-solid fa-trophy"></i> 전생에 이룩한 3대 핵심 업적
+            </h3>
+            <ul id="resAchievementsList" class="space-y-3 text-xs sm:text-sm text-purple-50">
+              <!-- JS로 동적 렌더링 -->
+            </ul>
+          </div>
+
+          <!-- 3. 결정적 전환점 & 관상 분석 근거 -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="p-4 sm:p-5 rounded-2xl bg-white/[0.04] border border-white/10">
+              <h4 class="font-serif-kr text-sm sm:text-base font-bold text-purple-300 mb-2 flex items-center gap-2">
+                <i class="fa-solid fa-compass"></i> 생애의 결정적 전환점
+              </h4>
+              <p id="resTurningPoint" class="text-xs sm:text-sm text-purple-100/85 leading-relaxed"></p>
+            </div>
+            <div class="p-4 sm:p-5 rounded-2xl bg-white/[0.04] border border-white/10">
+              <h4 class="font-serif-kr text-sm sm:text-base font-bold text-purple-300 mb-2 flex items-center gap-2">
+                <i class="fa-solid fa-fingerprint"></i> 관상·파동 판독 근거
+              </h4>
+              <p id="resPhysiognomyReason" class="text-xs sm:text-sm text-purple-100/85 leading-relaxed"></p>
+            </div>
+          </div>
+
+          <!-- 4. 현생의 재능 & 전생의 업보(카르마) -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-400/25">
+              <h4 class="text-xs sm:text-sm font-bold text-emerald-300 mb-1.5 flex items-center gap-2">
+                <i class="fa-solid fa-sparkles"></i> 현생으로 이어진 천부적 재능
+              </h4>
+              <p id="resPresentGift" class="text-xs sm:text-sm text-emerald-100/90 leading-relaxed"></p>
+            </div>
+            <div class="p-4 rounded-2xl bg-rose-500/10 border border-rose-400/25">
+              <h4 class="text-xs sm:text-sm font-bold text-rose-300 mb-1.5 flex items-center gap-2">
+                <i class="fa-solid fa-scale-balanced"></i> 조심해야 할 전생의 카르마
+              </h4>
+              <p id="resKarmaWarning" class="text-xs sm:text-sm text-rose-100/90 leading-relaxed"></p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 이메일 즉시 전송 & 카드 저장 섹션 -->
+      <div class="glass-card rounded-3xl p-5 sm:p-7">
+        <div class="flex items-center gap-2.5 mb-2">
+          <div class="w-8 h-8 rounded-xl bg-amber-400/20 text-amber-300 flex items-center justify-center">
+            <i class="fa-solid fa-envelope-open-text"></i>
+          </div>
+          <h3 class="font-serif-kr text-lg sm:text-xl font-bold text-white">전생 감정서 이메일 전송 & 보관</h3>
+        </div>
+        <p class="text-xs sm:text-sm text-purple-200/80 mb-5">
+          API 키나 회원가입 없이 수신자 이메일을 입력하면 전생 이름, 시대, 3대 업적과 분석 결과가 본문에 자동 입력되어 바로 발송됩니다.
+        </p>
+
+        <div class="flex flex-col sm:flex-row gap-3 mb-4">
+          <input
+            id="recipientEmailInput"
+            type="email"
+            placeholder="받을 이메일 주소 입력 (예: friend@gmail.com)"
+            class="flex-1 px-4 py-3.5 rounded-2xl bg-slate-950/80 border border-purple-400/35 text-sm text-white placeholder-purple-300/45 focus:outline-none focus:border-amber-400 transition"
+          />
+          <button onclick="sendViaDefaultMailApp()" class="px-5 py-3.5 rounded-2xl font-bold text-sm bg-gradient-to-r from-amber-400 to-amber-500 text-slate-950 shadow-lg shadow-amber-500/25 hover:brightness-105 transition flex items-center justify-center gap-2 shrink-0">
+            <i class="fa-solid fa-paper-plane"></i> 이메일 앱으로 전송
+          </button>
+          <button onclick="sendViaGmailWeb()" class="px-5 py-3.5 rounded-2xl font-bold text-sm bg-red-500/90 hover:bg-red-500 text-white shadow-lg shadow-red-500/25 transition flex items-center justify-center gap-2 shrink-0">
+            <i class="fa-brands fa-google"></i> Gmail 웹 전송
+          </button>
+        </div>
+
+        <!-- 보조 유틸리티 버튼: 감정서 PNG 이미지 저장 & 전체 텍스트 복사 -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-purple-400/15">
+          <button onclick="downloadCertificateCard()" class="py-3 px-4 rounded-2xl text-xs sm:text-sm font-semibold bg-purple-600/30 hover:bg-purple-600/45 text-purple-100 border border-purple-400/30 transition flex items-center justify-center gap-2">
+            <i class="fa-solid fa-download text-amber-300"></i> 전생 감정서 이미지 저장 (PNG)
+          </button>
+          <button onclick="copyResultText()" class="py-3 px-4 rounded-2xl text-xs sm:text-sm font-semibold bg-white/10 hover:bg-white/15 text-purple-100 border border-white/10 transition flex items-center justify-center gap-2">
+            <i class="fa-solid fa-copy text-amber-300"></i> 전생 결과 전체 텍스트 복사
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 토스트 알림 박스 (alert 대체) -->
+  <div id="toastNotification" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-2xl bg-slate-900/95 border border-amber-400/50 text-amber-200 text-xs sm:text-sm font-medium shadow-2xl opacity-0 pointer-events-none transition-all duration-300 flex items-center gap-2.5">
+    <i class="fa-solid fa-circle-check text-amber-400"></i>
+    <span id="toastMessage">알림 메시지</span>
+  </div>
+
+  <!-- 숨겨진 픽셀 분석용 & 감정서 렌더링용 캔버스 -->
+  <canvas id="analysisCanvas" width="96" height="96" class="hidden"></canvas>
+  <canvas id="certificateCanvas" width="900" height="1280" class="hidden"></canvas>
+
+  <footer class="relative z-10 text-center py-5 px-4 text-[11px] text-purple-300/60">
+    영혼의 거울 · 모든 얼굴 분석은 기기 내부 브라우저에서만 연산되며 어떠한 사진도 서버에 저장되지 않습니다.
+  </footer>
+
+  <script>
+    // =========================================================================
+    // 1. 현실적인 소시민·생활 밀착형 전생 위주 데이터베이스 (희귀 위인 5% 미만)
+    // =========================================================================
+    const RARE_PAST_LIVES = [
+      {
+        era: "서기 1418년 · 조선 초기 한양 경복궁",
+        title: "[희귀 전생] 백성을 위한 의서를 편찬한 내의원 어의",
+        subtitle: "귀한 약재 대신 주변 산야의 풀로 역병을 다스린 애민의 의학자",
+        icon: "fa-mortar-pestle",
+        biography: "왕실의 부름을 받아 어의가 되었으나, 화려한 궁궐보다 굶주리고 병든 백성들의 초가집을 더 자주 찾았습니다. 누구나 구할 수 있는 토종 약초의 효능을 체계적으로 정리해 의학의 문턱을 낮추었습니다.",
+        achievements: [
+          "우리 풍토에 맞는 향약 처방집 85권 편찬 주도",
+          "남부 지방에 창궐한 전염병 방역 체계를 세워 치사율 대폭 감소",
+          "가난한 백성을 무료로 치료하는 혜민서 야간 진료 제도 정착"
+        ],
+        turningPoint: "세자의 난치병을 고친 포상으로 내려진 전답을 모두 반납하고 무료 의약소 건립 기금으로 내놓았습니다.",
+        presentGift: "타인의 아픔과 감정 변화를 섬세하게 읽어내는 공감 능력과 치유의 말솜씨",
+        karmaWarning: "남을 챙기느라 정작 본인의 체력과 마음을 소진하기 쉬우니 스스로를 먼저 돌보세요."
+      },
+      {
+        era: "서기 1504년 · 이탈리아 피렌체 공방",
+        title: "[희귀 전생] 빛과 그림자의 비밀을 푼 르네상스 거장",
+        subtitle: "단 한 점의 성화로 도시 전체의 예술 사조를 뒤바꾼 고독한 완벽주의자",
+        icon: "fa-palette",
+        biography: "피렌체 뒷골목의 작은 공방에서 밤낮없이 안료를 직접 갈아 쓰며 인간의 내면을 담아낸 초상화와 프레스코화를 그렸습니다. 권력자의 주문보다 예술적 진실성을 택해 수차례 후원을 거절하기도 했습니다.",
+        achievements: [
+          "원근법과 대기 명암법을 결합한 혁신적 화풍 창시",
+          "피렌체 대성당 예배당 천장화 7년 만에 단독 완수",
+          "해부학 스케치북 300여 장을 남겨 후대 예술가들의 교과서가 됨"
+        ],
+        turningPoint: "도시를 뒤흔든 전란 속에서도 미완성 작품을 지키기 위해 공방 문을 걸어 잠그고 마지막 붓질을 완성했습니다.",
+        presentGift: "미적 감각이 뛰어나며 작은 디테일의 차이로 결과물의 격을 높이는 창조적 재능",
+        karmaWarning: "스스로 만족할 때까지 끝을 맺지 못해 기회를 놓칠 수 있으니 과감한 마무리가 필요합니다."
+      }
+    ];
+
+    const REALISTIC_PAST_LIVES = [
+      {
+        era: "서기 1785년 · 조선 경기도 수원 관아 말단",
+        title: "사또 눈치 보며 장부 정리하던 6년 차 말단 아전",
+        subtitle: "퇴근 시간 종소리만 기다리며 붓끝으로 월급날을 손꼽아 세던 조선판 평범 직장인",
+        icon: "fa-file-pen",
+        biography: "거창한 출세욕보다는 정시 퇴근 후 동네 막걸리 한 잔과 따뜻한 아랫목을 최고로 여기던 성실한 하급 관리였습니다. 까다로운 상사의 잔소리도 한 귀로 듣고 한 귀로 흘리는 멘탈 방어술의 달인이었습니다.",
+        achievements: [
+          "세금 장부 오탈자 0건을 기록하며 6년 연속 무난하게 시말서 회피 성공",
+          "관아 뒤뜰 텃밭에 몰래 상추와 고추를 길러 동료들과 삼겹살 파티 주도",
+          "민원인들의 하소연을 묵묵히 들어주어 동네에서 '제일 말 통하는 아전'으로 통함"
+        ],
+        turningPoint: "암행어사 출두 날, 마침 반차를 내고 낮잠을 자고 있어서 유일하게 문책을 피하고 평화롭게 일상을 지켰습니다.",
+        presentGift: "어지간한 스트레스에도 쉽게 무너지지 않는 생활 밀착형 멘탈과 꼼꼼한 일 처리 능력",
+        karmaWarning: "귀찮은 일을 '내일의 나'에게 미루는 습관이 있으니 오늘 할 일은 10분만 먼저 시작해 보세요."
+      },
+      {
+        era: "서기 1820년 · 조선 충청도 오일장 입구",
+        title: "엿가위 소리로 동네 아이들 홀리던 엿장수",
+        subtitle: "청아한 가위질 리듬 하나로 고물 양은냄비부터 헌 고무신까지 싹쓸이하던 장터의 엔터테이너",
+        icon: "fa-scissors",
+        biography: "장날마다 어깨에 엿판을 메고 나타나 화려한 가위질 퍼포먼스로 동네 구경꾼들을 모았습니다. 울던 아이도 엿 한 가락 손에 쥐여주면 뚝 그치게 만드는 유쾌한 입담의 소유자였습니다.",
+        achievements: [
+          "양손 가위질 3단 콤보 리듬을 창안해 장터 매출 3년 연속 상위권 유지",
+          "엿이 딱딱하게 굳지 않는 황금 온도 조절 비법 터득",
+          "고물 속에 섞여 있던 잃어버린 은가락지를 주인에게 돌려준 미담 주인공"
+        ],
+        turningPoint: "비 오는 장날 손님이 없어 혼자 가위질 연습을 하다가 박자를 너무 잘 맞춰 지나가던 광대패의 스카우트 제의를 받았습니다.",
+        presentGift: "사람들의 시선을 자연스럽게 집중시키는 유머 감각과 손재주",
+        karmaWarning: "흥이 오르면 본업보다 수다와 장난에 시간을 다 쓸 수 있으니 적당한 선을 지키세요."
+      },
+      {
+        era: "서기 1740년 · 조선 한양 종로 방앗간",
+        title: "절구질하다 콩고물 훔쳐 먹던 방앗간 견습생",
+        subtitle: "명절 대목마다 밤새 떡메를 치면서도 갓 찐 인절미 맛보는 재미로 버티던 낙천주의자",
+        icon: "fa-bowl-rice",
+        biography: "새벽닭이 울기 전부터 쌀을 불리고 콩을 볶으며 동네 잔칫날 떡을 도맡아 만들었습니다. 고된 노동 속에서도 콧노래를 흥얼거리며 늘 넉넉한 인심으로 떡 한 조각씩을 더 얹어주었습니다.",
+        achievements: [
+          "인절미 콩고물이 가장 고소하게 볶아지는 3분 타이밍 감각 체득",
+          "동네 어르신들 이가 시리지 않게 말랑말랑한 시루떡 반죽 비율 완성",
+          "방앗간 주변 비둘기와 참새들에게 곡식 낱알을 나눠주며 동네 동물 친구 등극"
+        ],
+        turningPoint: "고을 원님 잔치에 올릴 떡을 찧다가 너무 맛있어서 두 접시를 먼저 먹어버렸지만, 원님이 떡 맛에 반해 오히려 상금을 내렸습니다.",
+        presentGift: "맛있는 음식에서 삶의 행복을 찾고 주변 사람들과 먹을 것을 나누기 좋아하는 따뜻한 정",
+        karmaWarning: "배가 고프면 예민해지거나 집중력이 급격히 떨어질 수 있으니 끼니를 거르지 마세요."
+      },
+      {
+        era: "서기 1865년 · 조선 전라도 나주 우물가",
+        title: "빨래방망이 두드리며 동네 소식 다 꿰고 있던 정보통",
+        subtitle: "어느 집 숟가락 개수부터 혼담 소식까지 우물가에서 10분 만에 브리핑하던 동네 소식통",
+        icon: "fa-water",
+        biography: "아침마다 빨래 바구니를 이고 우물가에 모여 동네 사람들의 희로애락을 함께 나누었습니다. 남의 험담보다는 속상한 이웃의 마음을 시원하게 풀어주는 해결사 역할을 톡톡히 했습니다.",
+        achievements: [
+          "묵은 때도 한 번에 빠지는 잿물 배합 황금 비율 전수",
+          "서로 오해하고 다투던 이웃사촌 5쌍을 우물가 수다 타임으로 화해시킴",
+          "장마철 빨래가 마르지 않을 때 아랫목 건조 대작전 고안"
+        ],
+        turningPoint: "잃어버린 송아지를 찾던 농부에게 어제 빨래터에서 본 발자국 방향을 정확히 알려주어 무사히 찾게 해주었습니다.",
+        presentGift: "사람들의 표정과 말투만 봐도 분위기를 파악하는 눈치와 뛰어난 공감 대화력",
+        karmaWarning: "남의 일에 너무 깊이 감정이입하다 보면 본인의 에너지가 방전될 수 있으니 적당한 거리두기도 필요합니다."
+      },
+      {
+        era: "서기 1695년 · 조선 경상도 산골 서당",
+        title: "훈장님 벼루에 먹 갈아주다 꾸벅꾸벅 졸던 막내 학동",
+        subtitle: "천자문은 늘 세 번째 줄에서 멈췄지만 낮잠 자는 자세만큼은 대감마님 부럽지 않던 평화주의자",
+        icon: "fa-bed",
+        biography: "글공부에는 큰 취미가 없었으나 훈장님 심부름과 먹을 가는 일만큼은 기가 막히게 정성스러웠습니다. 수업 시간마다 햇살 좋은 창가에서 꾸벅꾸벅 졸면서도 회초리는 귀신같이 피해 다녔습니다.",
+        achievements: [
+          "먹물이 튀지 않고 가장 진하게 갈리는 손목 스냅 개발",
+          "훈장님이 졸고 계실 때 친구들에게 신호를 보내는 기침 암호 체계 창시",
+          "서당 뒷산에서 제일 달콤한 산딸기와 밤나무 위치를 모두 꿰뚫고 있었음"
+        ],
+        turningPoint: "글짓기 시험 날 백지를 낼 뻔했으나, 낮잠 자며 꾼 꿈 이야기를 솔직하게 적어 훈장님께 '상상력이 기발하다'는 평을 들었습니다.",
+        presentGift: "억지로 애쓰지 않아도 주변이 편안해지는 순수한 매력과 기발한 엉뚱함",
+        karmaWarning: "중요한 순간에 잠이 쏟아지거나 딴생각에 빠질 수 있으니 핵심 일정은 메모해 두세요."
+      },
+      {
+        era: "서기 1880년 · 조선 서울 남대문 시장",
+        title: "갓 튀긴 뻥튀기 소리로 골목길 놀라게 하던 장터 상인",
+        subtitle: "매번 '뻥이요!'를 외치면서도 정작 본인이 제일 깜짝 놀라 귀를 막던 인간미 넘치는 장사꾼",
+        icon: "fa-fire",
+        biography: "쌀 한 됫박을 가져오면 커다란 자루 가득 뻥튀기를 튀겨주며 아이들에게 한 줌씩 덤으로 쥐여주던 정 많은 상인이었습니다. 고소한 냄새 하나로 골목 전체를 행복하게 만들었습니다.",
+        achievements: [
+          "옥수수와 쌀이 타지 않고 가장 바삭하게 터지는 압력 타이밍 숙달",
+          "뻥튀기 소리에 놀라 우는 아이들을 달래주는 전용 덤 봉투 운영",
+          "비 오는 날 습기 찬 뻥튀기를 바삭하게 되살리는 아궁이 팁 전수"
+        ],
+        turningPoint: "지나가던 양반집 도련님이 뻥튀기 맛에 반해 잔칫날 대량 주문을 넣으면서 골목 최고 인기 가게로 자리 잡았습니다.",
+        presentGift: "작은 것 하나도 크게 부풀려 재미있게 표현하는 재치와 주변을 즐겁게 만드는 밝은 기운",
+        karmaWarning: "갑작스러운 변화나 큰 소리에 의외로 잘 놀라는 유리 심장 면모가 있으니 마음의 준비 시간을 가지세요."
+      },
+      {
+        era: "서기 1760년 · 조선 강원도 대관령 주막",
+        title: "고개 넘는 보부상들에게 누룽지 끓여주던 주막 심부름꾼",
+        subtitle: "가마솥 바닥의 바삭한 누룽지를 긁어내며 추위에 떨던 나그네들의 속을 녹여주던 따뜻한 손길",
+        icon: "fa-mug-hot",
+        biography: "험준한 고개를 넘어오는 길손들의 지친 발걸음을 가장 먼저 반겨주던 주막의 막내였습니다. 화려한 요리는 못 해도 구수한 숭늉과 누룽지 하나만큼은 조선 팔도 최고로 끓여냈습니다.",
+        achievements: [
+          "가마솥 누룽지를 한 판 통째로 찢어지지 않게 떼어내는 장인 기술 보유",
+          "눈보라 치는 밤길에 길을 잃은 나그네를 위해 처마 밑 횃불 관리 전담",
+          "보부상들이 두고 간 짐 보따리를 100% 제 주인에게 찾아준 정직함"
+        ],
+        turningPoint: "추위에 쓰러진 선비에게 따뜻한 숭늉을 밤새 떠먹여 살려낸 덕분에, 훗날 선비가 고을 수령이 되어 주막에 큰 상을 내렸습니다.",
+        presentGift: "거창한 말보다 따뜻한 행동 하나로 상대에게 깊은 위로를 주는 진국 같은 성품",
+        karmaWarning: "남 챙기느라 정작 본인은 식은 밥을 먹을 때가 많으니 본인 몫도 꼭 챙기세요."
+      },
+      {
+        era: "서기 1835년 · 조선 전주 한지 공방",
+        title: "닥나무 껍질 두드리다 팔뚝 힘만 세진 한지 공방 일꾼",
+        subtitle: "선비들이 명필을 남길 종이를 만들었지만 정작 본인 글씨는 지렁이 기어가는 체였던 유쾌한 장인",
+        icon: "fa-scroll",
+        biography: "맑은 냇물에서 닥나무를 씻고 두드려 천 년을 가는 튼튼한 한지를 만들어냈습니다. 글씨는 못 썼지만 종이 질감만 만져봐도 습도와 품질을 단번에 알아맞히는 감각을 지녔습니다.",
+        achievements: [
+          "겨울철 차가운 물속에서도 찢어지지 않는 최고급 창호지 제작 참여",
+          "남은 자투리 한지로 동네 아이들에게 방패연 50개를 만들어 선물",
+          "공방 동료들의 지루한 작업을 달래주는 노동요 선창자 역할"
+        ],
+        turningPoint: "과거 시험용 종이를 사러 온 유생에게 튼튼한 종이를 골라주며 '붓끝이 춤출 것'이라 덕담했는데 실제로 장원급제하여 떡을 얻어먹었습니다.",
+        presentGift: "묵묵히 자기 자리를 지키며 결과물의 탄탄한 기본기를 만들어내는 성실함과 손감각",
+        karmaWarning: "손으로 하는 일은 잘하면서 서류나 글쓰기 앞에서는 괜히 작아질 수 있으니 자신감을 가지세요."
+      },
+      {
+        era: "서기 1715년 · 조선 제주도 바닷가 포구",
+        title: "고기 잡으러 나갔다가 바위 위에서 낮잠 자던 낚시꾼",
+        subtitle: "물고기를 잡는 것보다 파도 소리 들으며 멍 때리는 시간을 더 사랑했던 조선판 힐링 라이프 선구자",
+        icon: "fa-fish",
+        biography: "새벽같이 낚싯대를 메고 바다로 나갔으나, 미끼를 끼우는 것조차 귀찮아 바위에 누워 구름을 구경하다 빈 바구니로 돌아오곤 했습니다. 그래도 늘 표정만큼은 만선을 이룬 어부보다 평온했습니다.",
+        achievements: [
+          "바닷바람 방향만 보고도 비가 올 시간을 정확히 맞히는 인간 기상청 활약",
+          "빈손으로 돌아오는 날이면 바닷가 미역과 조개를 주워 국을 끓이는 생존력",
+          "조급해하는 초보 낚시꾼들에게 '기다림의 미학'을 전파한 여유 만렙 스승"
+        ],
+        turningPoint: "낚싯줄을 드리운 채 잠들었다가 깼는데, 월척 우럭이 제 발로 바구니에 뛰어들어 동네 잔치를 열었습니다.",
+        presentGift: "조급해하지 않고 흐름을 기다릴 줄 아는 여유로움과 주변을 편안하게 만드는 차분한 기운",
+        karmaWarning: "너무 느긋하게 있다가 좋은 타이밍을 놓칠 수 있으니 가끔은 낚싯대를 힘껏 당기는 결단도 필요합니다."
+      },
+      {
+        era: "서기 1890년 · 조선 한양 북촌 기와집 담장 밑",
+        title: "동네 길고양이와 강아지 밥 챙겨주던 마음 약한 하인",
+        subtitle: "주인집 곳간 열쇠보다 골목길 멍멍이와 야옹이들의 저녁 식사를 더 걱정하던 따뜻한 영혼",
+        icon: "fa-paw",
+        biography: "부지런히 마당을 쓸고 장작을 패면서도, 틈만 나면 부엌에서 얻어온 누룽지와 생선 대가리를 골목 동물들에게 나눠주었습니다. 동네 개들이 짖다가도 그의 발소리만 들으면 꼬리를 흔들었습니다.",
+        achievements: [
+          "북촌 골목의 길고양이와 강아지 20여 마리의 이름과 성격을 모두 암기",
+          "겨울철 처마 밑에 짚단을 깔아 동네 길동물들의 동상 예방",
+          "주인집 잃어버린 복슬강아지를 동네 개들의 도움으로 30분 만에 찾아냄"
+        ],
+        turningPoint: "밤중에 담을 넘으려던 도둑이 그가 밥을 챙겨주던 동네 개들의 합동 짖음에 놀라 도망치면서 집안을 지켜냈습니다.",
+        presentGift: "말 못 하는 존재나 약한 사람의 마음을 본능적으로 헤아리는 순수하고 따뜻한 심성",
+        karmaWarning: "거절을 못 하고 안쓰러운 사정을 다 받아주다 보면 손해를 볼 수 있으니 지갑과 시간은 잘 지키세요."
+      },
+      {
+        era: "서기 1795년 · 조선 충청도 시골 장터",
+        title: "무거운 짐 지고 고개 넘던 유쾌한 보부상 막내",
+        subtitle: "등짐은 천근만근이었지만 발걸음마다 입담과 노래를 싣고 전국 팔도를 누빈 긍정 에너지",
+        icon: "fa-person-hiking",
+        biography: "소금과 미역, 빗과 거울을 지게에 지고 산 넘고 물 건너 장터를 돌았습니다. 다리가 아플 때마다 '이 고개만 넘으면 국밥이다!'를 외치며 동료들의 발걸음을 이끌었습니다.",
+        achievements: [
+          "등짐 무게가 한쪽으로 쏠리지 않는 완벽한 지게 균형 패킹 기술 습득",
+          "전국 팔도 장터별 맛집 지도와 인심 좋은 주막 리스트 머릿속 저장",
+          "외딴 산골 할머니들에게 필요한 바늘과 실을 제값보다 싸게 건네준 인정"
+        ],
+        turningPoint: "산적을 만났을 때 보따리 속 낡은 거울을 비춰주며 '형님 얼굴이 너무 멋지셔서 산적 하시기 아깝습니다'라고 칭찬해 무사통과했습니다.",
+        presentGift: "어디에 떨어져도 금방 적응하고 말 한마디로 위기를 모면하는 순발력과 생존력",
+        karmaWarning: "여기저기 돌아다니고 바쁘게 움직이는 편이라 가끔은 집에서 푹 쉬는 충전 시간이 필요합니다."
+      },
+      {
+        era: "서기 1855년 · 조선 경기도 양주 시골 마을",
+        title: "허수아비 세워놓고 새 쫓다 같이 졸던 참새 파수꾼",
+        subtitle: "논두렁에 앉아 참새들과 눈싸움하다 결국 '너희도 먹고 살아야지'라며 낱알을 양보하던 대인배",
+        icon: "fa-wheat-awn",
+        biography: "가을 추수철마다 곡식을 쪼아 먹는 참새를 쫓는 임무를 맡았으나, 며칠 지나지 않아 참새들과 정이 들어 휘파람으로 대화를 나누기 시작했습니다. 결국 구역 절반은 참새들에게 내어주고 절반만 지켰습니다.",
+        achievements: [
+          "동네에서 가장 표정이 리얼하고 웃긴 패션 허수아비 3호 제작",
+          "논두렁 메뚜기 잡기 대회 마을 1등 기록 보유",
+          "가을걷이 후 새참으로 나오는 막걸리와 파전 배분 담당"
+        ],
+        turningPoint: "참새 떼가 논에 가득 앉아 있을 때 박수를 치는 대신 피리를 불어주어, 지나가던 선비가 한 폭의 그림 같다며 시를 지어주었습니다.",
+        presentGift: "경쟁보다는 공존을 택하는 평화로운 성품과 사소한 풍경에서도 낭만을 찾는 감성",
+        karmaWarning: "남에게 양보를 너무 잘해서 정작 본인이 챙겨야 할 몫을 놓칠 수 있으니 권리는 당당히 챙기세요."
+      },
+      {
+        era: "서기 1770년 · 조선 한양 남산골 초가집",
+        title: "비 새는 지붕 고치려다 마당 평상만 기가 막히게 만든 동네 손재주꾼",
+        subtitle: "정작 자기 집 문풍지는 찢어져 있으면서 옆집 찌그러진 대문과 평상은 뚝딱 고쳐주던 오지랖 장인",
+        icon: "fa-hammer",
+        biography: "톱과 대패만 잡으면 시간 가는 줄 모르고 나무를 깎던 손재주 좋은 이웃이었습니다. 자기 집 일은 항상 내일로 미루면서도 동네 어르신들의 지팡이와 평상은 반질반질하게 깎아주었습니다.",
+        achievements: [
+          "앉으면 스르르 잠이 오는 인체공학적 마을 정자 평상 제작",
+          "삐걱거리는 동네 대문 15곳의 경첩 소음을 들기름 한 방울로 해결",
+          "설날마다 조카들과 동네 아이들에게 나무 팽이를 깎아 선물"
+        ],
+        turningPoint: "고을 사또의 가마 바퀴가 부러졌을 때 현장에서 나무를 깎아 10분 만에 수리해 주어 포상으로 쌀 한 가마니를 받았습니다.",
+        presentGift: "고장 난 물건이나 어수선한 상황을 직접 손으로 만져 해결해 내는 실용적 감각",
+        karmaWarning: "남의 부탁은 칼같이 들어주면서 정작 본인의 숙제나 정리는 미룰 수 있으니 내 일부터 챙기세요."
+      },
+      {
+        era: "서기 1815년 · 조선 평안도 의주 국경 마을",
+        title: "사신단 행렬 구경하다 만두만 실컷 사 먹던 호기심 천국 구경꾼",
+        subtitle: "세상 돌아가는 큰일보다 길거리에서 파는 신기한 간식과 볼거리에 눈을 반짝이던 평화로운 시민",
+        icon: "fa-face-smile-beam",
+        biography: "큰 사건이나 구경거리가 생기면 만사를 제쳐두고 제일 앞줄에 서서 박수를 치던 열정적인 관객이었습니다. 신기한 물건을 보면 꼭 한 번 만져보고 먹어봐야 직성이 풀리는 호기심 대장이었습니다.",
+        achievements: [
+          "의주 장터 왕만두집 단골 1호로서 만두 속 비율 개선에 결정적 피드백 제공",
+          "사신단 행렬에서 떨어진 비단 손수건을 주워 끝까지 쫓아가 돌려준 시민 의식",
+          "마을 잔칫날 흥을 돋우는 박수 부대장 및 추임새 일인자"
+        ],
+        turningPoint: "길거리 마술사의 공연을 너무 리액션 좋게 구경해 준 덕분에 마술사의 보조로 무대에 올라 공짜 떡과 과일을 잔뜩 얻어먹었습니다.",
+        presentGift: "새로운 트렌드와 재미있는 일에 누구보다 빠르게 반응하는 호기심과 리액션 부자 면모",
+        karmaWarning: "충동구매나 길거리 간식 유혹에 약할 수 있으니 지갑을 열기 전 딱 3초만 고민해 보세요."
+      },
+      {
+        era: "서기 1750년 · 조선 충청도 계룡산 아래 옹기점",
+        title: "장독대 뚜껑 닦다가 구름 구경에 빠지던 옹기점 막내",
+        subtitle: "반질반질한 항아리 표면에 비친 자기 얼굴을 보며 혼자 표정 연습을 하던 엉뚱한 낭만파",
+        icon: "fa-jar",
+        biography: "진흙을 밟고 물레를 돌리는 고된 작업 속에서도 햇볕에 말리는 항아리들을 보며 뿌듯함을 느끼던 순수한 청년이었습니다. 비가 오려 하면 누구보다 빠르게 장독대 뚜껑을 덮는 순발력을 발휘했습니다.",
+        achievements: [
+          "소나기 오기 5분 전 하늘 냄새만 맡고 장독대 100개 뚜껑 덮기 성공",
+          "항아리 두드리는 소리만 듣고도 금이 간 옹기를 100% 가려내는 절대음감",
+          "금 간 옹기를 버리지 않고 꽃을 심어 옹기점 마당을 정원으로 변신시킴"
+        ],
+        turningPoint: "실수로 모양이 살짝 찌그러진 항아리를 구웠는데, 오히려 그 독특한 곡선이 멋스럽다며 양반집 마님이 웃돈을 주고 사 갔습니다.",
+        presentGift: "사소한 실수나 엉뚱한 결과물에서도 긍정적인 의미를 찾아내는 유쾌한 시각",
+        karmaWarning: "멍 때리는 시간이 길어지면 해야 할 일을 깜빡할 수 있으니 중요한 일은 알람을 맞춰두세요."
+      },
+      {
+        era: "서기 1872년 · 조선 서울 청계천 다리 밑",
+        title: "이야기책 읽어주며 동네 사람들 울리고 웃기던 전기수 보조",
+        subtitle: "클라이맥스 직전에 '다음 이야기는 엽전 한 닢 후에!'를 외치며 밀당의 고수로 활약하던 스토리텔러",
+        icon: "fa-book-open",
+        biography: "글을 모르는 동네 사람들에게 춘향전과 홍길동전을 실감 나는 성대모사로 읽어주던 이야기꾼의 단짝이었습니다. 주인공이 위기에 처할 때마다 효과음을 넣고 부채를 부치며 분위기를 띄웠습니다.",
+        achievements: [
+          "악당 목소리와 아씨 목소리를 1초 만에 바꾸는 신들린 성대모사 보유",
+          "이야기 도중 목이 마른 전기수를 위해 10분 간격으로 보리차 대령",
+          "결말이 슬퍼서 우는 동네 아주머니들에게 손수건을 빌려주는 센스 발휘"
+        ],
+        turningPoint: "이야기꾼이 감기에 걸려 목소리가 안 나오자 대신 무대에 올라 애드리브로 결말을 지어 오히려 역대 최고 박수갈채를 받았습니다.",
+        presentGift: "평범한 일상 에피소드도 맛깔나게 살려내는 말솜씨와 사람들의 감정을 움직이는 공감력",
+        karmaWarning: "이야기가 길어지다 보면 본론에서 살짝 벗어날 수 있으니 핵심 결론부터 먼저 말해보세요."
+      }
+    ];
+
+    // =========================================================================
+    // 2. 전역 상태 변수 및 초기화
+    // =========================================================================
+    let currentStream = null;
+    let isMirrored = true;
+    let lastAnalysisResult = null;
+    let lastFaceDataUrl = "";
+
+    window.addEventListener('DOMContentLoaded', () => {
+      initStarfield();
+      setupDragAndDrop();
+      const isEmbedded = detectIframeEnvironment();
+      if (isEmbedded) {
+        // 구글 사이트 등 iframe 환경에서는 차단되는 실시간 웹캠 대신 업로드 탭을 기본 활성화
+        switchInputMode('upload');
+      } else {
+        startCamera();
+      }
+    });
+
+    // 구글 사이트 등 iframe 환경 감지
+    function detectIframeEnvironment() {
+      let inIframe = false;
+      try {
+        inIframe = window.self !== window.top;
+      } catch (e) {
+        inIframe = true;
+      }
+      if (inIframe) {
+        const banner = document.getElementById('iframeNoticeBanner');
+        if (banner) banner.classList.remove('hidden');
+      }
+      return inIframe;
+    }
+
+    // 현재 전체 앱 HTML을 독립된 새 탭(Blob URL)으로 열어 iframe 카메라 권한 차단 해제
+    function openInFullNewTab() {
+      try {
+        const fullHtml = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+        const blob = new Blob([fullHtml], { type: 'text/html;charset=utf-8' });
+        const blobUrl = URL.createObjectURL(blob);
+        const newWin = window.open(blobUrl, '_blank');
+        if (!newWin) {
+          showToast("팝업 차단이 켜져 있습니다. 주소창 오른쪽 팝업 차단을 허용해 주세요!");
+        } else {
+          showToast("새 탭에서 열렸습니다! 상단 카메라 권한을 [허용]해 주세요.");
+        }
+      } catch (e) {
+        showToast("새 탭 열기에 실패했습니다. [사진 선택 · 업로드] 탭을 이용해 주세요.");
+      }
+    }
+
+    // 배경 별빛 캔버스 애니메이션
+    function initStarfield() {
+      const canvas = document.getElementById('starfieldCanvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      let stars = [];
+
+      function resize() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+        stars = Array.from({ length: 85 }, () => ({
+          x: Math.random() * canvas.width,
+          y: Math.random() * canvas.height,
+          r: Math.random() * 1.6 + 0.4,
+          alpha: Math.random(),
+          speed: Math.random() * 0.015 + 0.005
+        }));
+      }
+
+      window.addEventListener('resize', resize);
+      resize();
+
+      function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        for (const s of stars) {
+          s.alpha += s.speed;
+          const opacity = 0.25 + Math.abs(Math.sin(s.alpha)) * 0.7;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(251, 235, 185, ${opacity})`;
+          ctx.fill();
+        }
+        requestAnimationFrame(draw);
+      }
+      draw();
+    }
+
+    // 토스트 메시지 표시 (alert 대체)
+    function showToast(msg) {
+      const toast = document.getElementById('toastNotification');
+      const label = document.getElementById('toastMessage');
+      if (!toast || !label) return;
+      label.textContent = msg;
+      toast.classList.remove('opacity-0', 'pointer-events-none');
+      toast.classList.add('opacity-100');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => {
+        toast.classList.remove('opacity-100');
+        toast.classList.add('opacity-0', 'pointer-events-none');
+      }, 3200);
+    }
+
+    // =========================================================================
+    // 3. 카메라 및 사진 업로드 제어
+    // =========================================================================
+    function switchInputMode(mode) {
+      const camContainer = document.getElementById('cameraModeContainer');
+      const upContainer = document.getElementById('uploadModeContainer');
+      const tabCam = document.getElementById('tabCameraBtn');
+      const tabUp = document.getElementById('tabUploadBtn');
+
+      if (mode === 'camera') {
+        camContainer.classList.remove('hidden');
+        upContainer.classList.add('hidden');
+        tabCam.className = "px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-purple-600 text-white shadow-lg shadow-purple-600/30 transition flex items-center gap-2";
+        tabUp.className = "px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-white/10 text-purple-200 hover:bg-white/15 transition flex items-center gap-2";
+        if (!currentStream) startCamera();
+      } else {
+        camContainer.classList.add('hidden');
+        upContainer.classList.remove('hidden');
+        tabUp.className = "px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-purple-600 text-white shadow-lg shadow-purple-600/30 transition flex items-center gap-2";
+        tabCam.className = "px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-white/10 text-purple-200 hover:bg-white/15 transition flex items-center gap-2";
+      }
+    }
+
+    async function startCamera() {
+      const video = document.getElementById('webcamVideo');
+      const placeholder = document.getElementById('cameraPlaceholder');
+      const statusText = document.getElementById('cameraStatusText');
+      const guideOverlay = document.getElementById('faceGuideOverlay');
+      const captureBtn = document.getElementById('captureBtn');
+      const mirrorBtn = document.getElementById('mirrorBtn');
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        statusText.textContent = "실시간 웹캠을 지원하지 않는 환경입니다.";
+        return;
+      }
+
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } },
+          audio: false
+        });
+        currentStream = stream;
+        video.srcObject = stream;
+        video.classList.remove('hidden');
+        placeholder.classList.add('hidden');
+        guideOverlay.classList.remove('hidden');
+        captureBtn.classList.remove('hidden');
+        mirrorBtn.classList.remove('hidden');
+      } catch (err) {
+        statusText.textContent = "브라우저에서 웹캠 접근이 제한되었습니다";
+        document.getElementById('cameraSubText').textContent =
+          "구글 사이트 삽입 환경이거나 카메라 권한이 꺼져 있습니다. 상단 [사진 선택 · 촬영 업로드] 탭을 눌러 사진을 선택해주세요.";
+        switchInputMode('upload');
+      }
+    }
+
+    function toggleMirror() {
+      isMirrored = !isMirrored;
+      const video = document.getElementById('webcamVideo');
+      if (isMirrored) {
+        video.classList.add('-scale-x-100');
+      } else {
+        video.classList.remove('-scale-x-100');
+      }
+    }
+
+    function captureFromWebcam() {
+      const video = document.getElementById('webcamVideo');
+      if (!video || !video.videoWidth) {
+        showToast("카메라 화면을 불러오는 중입니다. 잠시 후 다시 눌러주세요.");
+        return;
+      }
+
+      const tempCanvas = document.createElement('canvas');
+      tempCanvas.width = video.videoWidth;
+      tempCanvas.height = video.videoHeight;
+      const ctx = tempCanvas.getContext('2d');
+
+      if (isMirrored) {
+        ctx.translate(tempCanvas.width, 0);
+        ctx.scale(-1, 1);
+      }
+      ctx.drawImage(video, 0, 0, tempCanvas.width, tempCanvas.height);
+
+      const dataUrl = tempCanvas.toDataURL('image/jpeg', 0.9);
+      runScanSequence(tempCanvas, dataUrl, 'camera');
+    }
+
+    function setupDragAndDrop() {
+      const dropZone = document.getElementById('dropZone');
+      if (!dropZone) return;
+
+      ['dragenter', 'dragover'].forEach(evtName => {
+        dropZone.addEventListener(evtName, (e) => {
+          e.preventDefault();
+          dropZone.classList.add('border-amber-400', 'bg-purple-950/40');
+        });
+      });
+
+      ['dragleave', 'drop'].forEach(evtName => {
+        dropZone.addEventListener(evtName, (e) => {
+          e.preventDefault();
+          dropZone.classList.remove('border-amber-400', 'bg-purple-950/40');
+        });
+      });
+
+      dropZone.addEventListener('drop', (e) => {
+        const files = e.dataTransfer?.files;
+        if (files && files[0]) {
+          processUploadedFile(files[0]);
+        }
+      });
+    }
+
+    function handleImageFileSelect(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      processUploadedFile(file);
+      event.target.value = "";
+    }
+
+    function processUploadedFile(file) {
+      if (!file.type.startsWith('image/')) {
+        showToast("이미지 파일(JPG, PNG 등)만 업로드할 수 있습니다.");
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const dataUrl = e.target.result;
+        const img = new Image();
+        img.onload = () => {
+          const previewImg = document.getElementById('uploadedPreviewImg');
+          const promptContent = document.getElementById('uploadPromptContent');
+          if (previewImg && promptContent) {
+            previewImg.src = dataUrl;
+            previewImg.classList.remove('hidden');
+            promptContent.classList.add('hidden');
+          }
+          runScanSequence(img, dataUrl, 'upload');
+        };
+        img.src = dataUrl;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // =========================================================================
+    // 4. 다차원 얼굴 생체 지문 분석 엔진 (현실적인 점수 & 소시민 95% 확률 매칭)
+    // =========================================================================
+    function runScanSequence(imageSource, dataUrl, sourceType) {
+      const camOverlay = document.getElementById('scanningOverlay');
+      const upOverlay = document.getElementById('uploadScanningOverlay');
+      const stepLabel = document.getElementById('scanStepLabel');
+
+      if (sourceType === 'camera' && camOverlay) {
+        camOverlay.classList.remove('hidden');
+      } else if (upOverlay) {
+        upOverlay.classList.remove('hidden');
+      }
+
+      const steps = [
+        "상정(이마)·중정(눈코)·하정(입턱) 비율 스캔 중...",
+        "좌우 대칭 편차 및 이목구비 윤곽 밀도 측정 중...",
+        "피부 색온도 및 영혼 고유 해시(pHash) 추출 중...",
+        "아카식 레코드에서 전생의 실제 기록 매칭 완료!"
+      ];
+
+      let stepIdx = 0;
+      const stepTimer = setInterval(() => {
+        stepIdx++;
+        if (stepLabel && steps[stepIdx]) {
+          stepLabel.textContent = steps[stepIdx];
+        }
+      }, 450);
+
+      setTimeout(() => {
+        clearInterval(stepTimer);
+        if (camOverlay) camOverlay.classList.add('hidden');
+        if (upOverlay) upOverlay.classList.add('hidden');
+
+        const analysis = analyzeFaceImageDeterministically(imageSource);
+        lastAnalysisResult = analysis;
+        lastFaceDataUrl = dataUrl;
+        renderResultScreen(analysis, dataUrl);
+      }, 1850);
+    }
+
+    function analyzeFaceImageDeterministically(imageSource) {
+      const canvas = document.getElementById('analysisCanvas');
+      const ctx = canvas.getContext('2d');
+      const size = 96;
+      ctx.clearRect(0, 0, size, size);
+
+      const srcW = imageSource.videoWidth || imageSource.naturalWidth || imageSource.width || 96;
+      const srcH = imageSource.videoHeight || imageSource.naturalHeight || imageSource.height || 96;
+      const minDim = Math.min(srcW, srcH);
+      const sx = (srcW - minDim) / 2;
+      const sy = (srcH - minDim) / 2;
+
+      ctx.drawImage(imageSource, sx, sy, minDim, minDim, 0, 0, size, size);
+      const imgData = ctx.getImageData(0, 0, size, size).data;
+
+      const gray = new Float32Array(size * size);
+      let rSum = 0, gSum = 0, bSum = 0;
+
+      for (let i = 0; i < size * size; i++) {
+        const r = imgData[i * 4];
+        const g = imgData[i * 4 + 1];
+        const b = imgData[i * 4 + 2];
+        rSum += r;
+        gSum += g;
+        bSum += b;
+        gray[i] = 0.299 * r + 0.587 * g + 0.114 * b;
+      }
+
+      let upperEdge = 0, middleEdge = 0, lowerEdge = 0;
+      let symmetryDiff = 0, symmetryCount = 0;
+
+      for (let y = 12; y < 86; y++) {
+        for (let x = 18; x < 78; x++) {
+          const idx = y * size + x;
+          const gx = Math.abs(gray[idx + 1] - gray[idx - 1]);
+          const gy = Math.abs(gray[idx + size] - gray[idx - size]);
+          const edge = gx + gy;
+
+          if (y < 36) upperEdge += edge;
+          else if (y < 62) middleEdge += edge;
+          else lowerEdge += edge;
+
+          if (x < 48) {
+            const mirrorX = size - 1 - x;
+            symmetryDiff += Math.abs(gray[idx] - gray[y * size + mirrorX]);
+            symmetryCount++;
+          }
+        }
+      }
+
+      const totalEdge = upperEdge + middleEdge + lowerEdge + 1;
+      const upperRatio = upperEdge / totalEdge;
+      const middleRatio = middleEdge / totalEdge;
+      const lowerRatio = lowerEdge / totalEdge;
+      const avgSymDiff = symmetryDiff / (symmetryCount || 1);
+
+      let hash = 2166136261 >>> 0;
+      const blockStep = 8;
+      for (let by = 0; by < 12; by++) {
+        for (let bx = 0; bx < 11; bx++) {
+          const valA = gray[(by * blockStep + 4) * size + (bx * blockStep + 4)];
+          const valB = gray[(by * blockStep + 4) * size + ((bx + 1) * blockStep + 4)];
+          const bit = valA > valB ? 1 : 0;
+          hash ^= (bit + ((by * 12 + bx) & 0xff));
+          hash = Math.imul(hash, 16777619) >>> 0;
+        }
+      }
+
+      const colorSignature = Math.floor((rSum * 3 + gSum * 5 + bSum * 7) / (size * size)) >>> 0;
+      const geoSignature = Math.floor((upperRatio * 10000) + (middleRatio * 20000) + (lowerRatio * 30000) + (avgSymDiff * 137)) >>> 0;
+
+      let combinedHash = (hash ^ colorSignature ^ geoSignature) >>> 0;
+      combinedHash ^= combinedHash >>> 16;
+      combinedHash = Math.imul(combinedHash, 2246822507) >>> 0;
+      combinedHash ^= combinedHash >>> 13;
+      combinedHash = combinedHash >>> 0;
+
+      // 95% 확률로 현실적인 소시민 전생, 5% 미만 확률로 희귀 전생 배정
+      const rarityRoll = combinedHash % 100;
+      let profile;
+      if (rarityRoll < 4) {
+        const rareIdx = Math.abs(combinedHash >>> 3) % RARE_PAST_LIVES.length;
+        profile = RARE_PAST_LIVES[rareIdx];
+      } else {
+        const normalIdx = Math.abs(combinedHash) % REALISTIC_PAST_LIVES.length;
+        profile = REALISTIC_PAST_LIVES[normalIdx];
+      }
+
+      // 현실적인 관상 3정 점수 산출 (52% ~ 86% 사이)
+      const upperScore = Math.min(86, Math.max(52, Math.round(52 + upperRatio * 75)));
+      const middleScore = Math.min(87, Math.max(54, Math.round(53 + middleRatio * 72)));
+      const lowerScore = Math.min(86, Math.max(51, Math.round(51 + lowerRatio * 76)));
+      // 현실적인 공명률 (68.4% ~ 89.7%)
+      const syncRate = (68.4 + ((combinedHash % 214) / 10)).toFixed(1);
+      const soulCode = "AK-" + String(1000 + (combinedHash % 9000));
+
+      let dominantZone = "중정(눈과 코 영역)";
+      let zoneMeaning = "현실 감각과 생활력, 주변 사람들과 부대끼며 살아가는 추진력의 기운";
+      if (upperScore >= middleScore && upperScore >= lowerScore) {
+        dominantZone = "상정(이마와 눈썹 위 영역)";
+        zoneMeaning = "눈치가 빠르고 잔머리와 상황 판단력이 뛰어난 생활 지혜의 기운";
+      } else if (lowerScore >= upperScore && lowerScore >= middleScore) {
+        dominantZone = "하정(입과 턱선 영역)";
+        zoneMeaning = "먹을 복과 인복이 따르며 넉넉한 입담으로 사람을 모으는 생활인의 기운";
+      }
+
+      const warmth = (rSum / (bSum + 1)) > 1.08 ? "양(陽)의 유쾌하고 활동적인 파동" : "음(陰)의 느긋하고 차분한 파동";
+      const physiognomyReason = `스캔 결과 '${dominantZone}'의 비율이 가장 두드러져 ${zoneMeaning}이 감지되었습니다. 안면 색채 스펙트럼에서는 '${warmth}'이 나타나 해당 인물과 ${syncRate}%의 현실적 공명률을 보였습니다.`;
+
+      return {
+        profile,
+        upperScore,
+        middleScore,
+        lowerScore,
+        syncRate,
+        soulCode,
+        physiognomyReason
+      };
+    }
+
+    // =========================================================================
+    // 5. 결과 화면 렌더링 & 감정서 PNG 생성 & 이메일 발송
+    // =========================================================================
+    function renderResultScreen(result, faceDataUrl) {
+      const { profile, upperScore, middleScore, lowerScore, syncRate, soulCode, physiognomyReason } = result;
+
+      document.getElementById('resSoulCode').textContent = soulCode;
+      document.getElementById('resSyncRate').textContent = `영혼 공명률 ${syncRate}%`;
+      document.getElementById('resFaceThumb').src = faceDataUrl;
+      document.getElementById('resIconBadge').innerHTML = `<i class="fa-solid ${profile.icon}"></i>`;
+
+      document.getElementById('resEraLocation').textContent = profile.era;
+      document.getElementById('resTitle').textContent = profile.title;
+      document.getElementById('resSubtitle').textContent = `"${profile.subtitle}"`;
+
+      document.getElementById('statUpper').textContent = `${upperScore}%`;
+      document.getElementById('barUpper').style.width = `${upperScore}%`;
+      document.getElementById('statMiddle').textContent = `${middleScore}%`;
+      document.getElementById('barMiddle').style.width = `${middleScore}%`;
+      document.getElementById('statLower').textContent = `${lowerScore}%`;
+      document.getElementById('barLower').style.width = `${lowerScore}%`;
+
+      document.getElementById('resBiography').textContent = profile.biography;
+      document.getElementById('resTurningPoint').textContent = profile.turningPoint;
+      document.getElementById('resPhysiognomyReason').textContent = physiognomyReason;
+      document.getElementById('resPresentGift').textContent = profile.presentGift;
+      document.getElementById('resKarmaWarning').textContent = profile.karmaWarning;
+
+      // 3대 업적 리스트 렌더링
+      const achList = document.getElementById('resAchievementsList');
+      const romanNumerals = ["Ⅰ", "Ⅱ", "Ⅲ"];
+      achList.innerHTML = profile.achievements.map((item, idx) => `
+        <li class="flex items-start gap-3 bg-slate-950/50 p-3 rounded-xl border border-amber-400/20">
+          <span class="w-6 h-6 rounded-lg bg-amber-400/20 text-amber-300 font-serif-kr font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">
+            ${romanNumerals[idx] || idx + 1}
+          </span>
+          <span class="leading-relaxed">${item}</span>
+        </li>
+      `).join('');
+
+      document.getElementById('scannerSection').classList.add('hidden');
+      document.getElementById('resultSection').classList.remove('hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function buildFormattedEmailContent() {
+      if (!lastAnalysisResult) return { subject: "", body: "" };
+      const { profile, upperScore, middleScore, lowerScore, syncRate, soulCode, physiognomyReason } = lastAnalysisResult;
+
+      const subject = `[영혼의 거울] 당신의 전생 감정서 - ${profile.title} (${soulCode})`;
+      const body = [
+        `========================================`,
+        `🔮 영혼의 거울 - AI 관상 전생 감정서`,
+        `========================================`,
+        `• 영혼 고유 코드: ${soulCode} (공명률 ${syncRate}%)`,
+        `• 전생의 시대와 장소: ${profile.era}`,
+        `• 전생의 신분/호칭: ${profile.title}`,
+        `• 한 줄 요약: "${profile.subtitle}"`,
+        ``,
+        `[관상 3정 생체 지문 지수]`,
+        `- 상정(지혜·통찰): ${upperScore}%`,
+        `- 중정(결단·추진): ${middleScore}%`,
+        `- 하정(인덕·유산): ${lowerScore}%`,
+        ``,
+        `[1. 전생의 생애 서사]`,
+        `${profile.biography}`,
+        ``,
+        `[2. 전생에 이룩한 3대 핵심 업적]`,
+        `Ⅰ. ${profile.achievements[0]}`,
+        `Ⅱ. ${profile.achievements[1]}`,
+        `Ⅲ. ${profile.achievements[2]}`,
+        ``,
+        `[3. 생애의 결정적 전환점]`,
+        `${profile.turningPoint}`,
+        ``,
+        `[4. 관상·파동 판독 근거]`,
+        `${physiognomyReason}`,
+        ``,
+        `[5. 현생의 재능 & 전생의 카르마]`,
+        `• 천부적 재능: ${profile.presentGift}`,
+        `• 주의할 카르마: ${profile.karmaWarning}`,
+        `========================================`
+      ].join('\n');
+
+      return { subject, body };
+    }
+
+    function sendViaDefaultMailApp() {
+      if (!lastAnalysisResult) return;
+      const email = document.getElementById('recipientEmailInput').value.trim();
+      if (!email || !email.includes('@')) {
+        showToast("전송받을 올바른 이메일 주소를 입력해주세요.");
+        document.getElementById('recipientEmailInput').focus();
+        return;
+      }
+      const { subject, body } = buildFormattedEmailContent();
+      const mailtoUrl = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+      window.location.href = mailtoUrl;
+      showToast("기본 이메일 앱을 실행했습니다. 전송 버튼을 눌러 완료하세요!");
+    }
+
+    function sendViaGmailWeb() {
+      if (!lastAnalysisResult) return;
+      const email = document.getElementById('recipientEmailInput').value.trim();
+      if (!email || !email.includes('@')) {
+        showToast("전송받을 올바른 이메일 주소를 입력해주세요.");
+        document.getElementById('recipientEmailInput').focus();
+        return;
+      }
+      const { subject, body } = buildFormattedEmailContent();
+      const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(email)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+      window.open(gmailUrl, '_blank', 'noopener,noreferrer');
+      showToast("새 창에서 Gmail 작성 화면을 열었습니다.");
+    }
+
+    function copyResultText() {
+      if (!lastAnalysisResult) return;
+      const { body } = buildFormattedEmailContent();
+      const textarea = document.createElement('textarea');
+      textarea.value = body;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast("전생 분석 결과 전체가 클립보드에 복사되었습니다!");
+      } catch (err) {
+        showToast("복사에 실패했습니다. 수동으로 텍스트를 선택해주세요.");
+      }
+      document.body.removeChild(textarea);
+    }
+
+    function downloadCertificateCard() {
+      if (!lastAnalysisResult) return;
+      const canvas = document.getElementById('certificateCanvas');
+      const ctx = canvas.getContext('2d');
+      const { profile, upperScore, middleScore, lowerScore, syncRate, soulCode } = lastAnalysisResult;
+
+      // 배경 그라데이션
+      const grad = ctx.createLinearGradient(0, 0, 900, 1280);
+      grad.addColorStop(0, '#090617');
+      grad.addColorStop(0.5, '#171036');
+      grad.addColorStop(1, '#0b071c');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 900, 1280);
+
+      // 외곽 황금 테두리
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(32, 32, 836, 1216);
+      ctx.strokeStyle = 'rgba(168, 85, 247, 0.5)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(46, 46, 808, 1188);
+
+      // 상단 타이틀
+      ctx.fillStyle = '#fbbf24';
+      ctx.font = 'bold 24px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`영혼의 거울 · 공식 전생 감정서 (${soulCode} | 공명률 ${syncRate}%)`, 450, 105);
+
+      ctx.fillStyle = '#d8b4fe';
+      ctx.font = '600 22px sans-serif';
+      ctx.fillText(profile.era, 450, 155);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 42px sans-serif';
+      ctx.fillText(profile.title, 450, 215);
+
+      // 관상 지표 박스
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
+      ctx.fillRect(80, 255, 740, 95);
+      ctx.fillStyle = '#fde68a';
+      ctx.font = 'bold 22px sans-serif';
+      ctx.fillText(`상정(지혜) ${upperScore}%   |   중정(결단) ${middleScore}%   |   하정(인덕) ${lowerScore}%`, 450, 312);
+
+      // 본문 왼쪽 정렬 렌더링
+      ctx.textAlign = 'left';
+      let cursorY = 410;
+
+      ctx.fillStyle = '#fbbf24';
+      ctx.font = 'bold 24px sans-serif';
+      ctx.fillText('■ 전생의 생애 서사', 80, cursorY);
+      cursorY += 38;
+      ctx.fillStyle = '#f3e8ff';
+      ctx.font = '20px sans-serif';
+      cursorY = wrapCanvasText(ctx, profile.biography, 80, cursorY, 740, 32) + 30;
+
+      ctx.fillStyle = '#fbbf24';
+      ctx.font = 'bold 24px sans-serif';
+      ctx.fillText('■ 전생에 이룩한 3대 핵심 업적', 80, cursorY);
+      cursorY += 40;
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '20px sans-serif';
+      const labels = ['Ⅰ.', 'Ⅱ.', 'Ⅲ.'];
+      profile.achievements.forEach((ach, i) => {
+        cursorY = wrapCanvasText(ctx, `${labels[i]} ${ach}`, 80, cursorY, 740, 30) + 16;
+      });
+
+      cursorY += 20;
+      ctx.fillStyle = '#6ee7b7';
+      ctx.font = 'bold 22px sans-serif';
+      ctx.fillText('■ 현생의 천부적 재능', 80, cursorY);
+      cursorY += 34;
+      ctx.fillStyle = '#d1fae5';
+      ctx.font = '19px sans-serif';
+      cursorY = wrapCanvasText(ctx, profile.presentGift, 80, cursorY, 740, 28) + 26;
+
+      ctx.fillStyle = '#fda4af';
+      ctx.font = 'bold 22px sans-serif';
+      ctx.fillText('■ 조심해야 할 전생의 카르마', 80, cursorY);
+      cursorY += 34;
+      ctx.fillStyle = '#ffe4e6';
+      ctx.font = '19px sans-serif';
+      wrapCanvasText(ctx, profile.karmaWarning, 80, cursorY, 740, 28);
+
+      // 하단 서명
+      ctx.textAlign = 'center';
+      ctx.fillStyle = 'rgba(216, 180, 254, 0.7)';
+      ctx.font = '18px sans-serif';
+      ctx.fillText('100% 오프라인 관상 생체 파동 분석기 · 영혼의 거울', 450, 1205);
+
+      const link = document.createElement('a');
+      link.download = `전생감정서_${profile.title.replace(/\s+/g, '_')}.png`;
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+      showToast("전생 감정서 카드 이미지(PNG)가 저장되었습니다!");
+    }
+
+    function wrapCanvasText(ctx, text, x, y, maxWidth, lineHeight) {
+      const chars = text.split('');
+      let line = '';
+      for (let i = 0; i < chars.length; i++) {
+        const testLine = line + chars[i];
+        const metrics = ctx.measureText(testLine);
+        if (metrics.width > maxWidth && i > 0) {
+          ctx.fillText(line, x, y);
+          line = chars[i];
+          y += lineHeight;
+        } else {
+          line = testLine;
+        }
+      }
+      ctx.fillText(line, x, y);
+      return y + lineHeight;
+    }
+
+    function resetScanner() {
+      document.getElementById('resultSection').classList.add('hidden');
+      document.getElementById('scannerSection').classList.remove('hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  </script>
+</body>
+</html>
