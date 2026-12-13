@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>걷기 바퀴 카운터</title>
+    <style>
+        /* 기본 레이아웃 및 폰트 설정 */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            touch-action: manipulation; /* 모바일 빠른 연타 시 더블탭 확대 방지 */
+        }
+
+        body {
+            background-color: #f3f4f6;
+            color: #111827;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 16px;
+        }
+
+        /* 중앙 카드 컨테이너 */
+        .card {
+            background-color: #ffffff;
+            width: 100%;
+            max-width: 360px;
+            border: 1px solid #e5e7eb;
+            border-radius: 12px;
+            padding: 24px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+            text-align: center;
+        }
+
+        /* 상단 목표 설정 영역 */
+        .goal-row {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 8px;
+            padding-bottom: 16px;
+            border-bottom: 1px solid #f3f4f6;
+            font-size: 15px;
+            color: #374151;
+            font-weight: 500;
+        }
+
+        .goal-input {
+            width: 72px;
+            padding: 6px 8px;
+            font-size: 16px;
+            font-weight: 600;
+            text-align: center;
+            color: #111827;
+            background-color: #f9fafb;
+            border: 1px solid #d1d5db;
+            border-radius: 8px;
+            outline: none;
+        }
+
+        .goal-input:focus {
+            border-color: #111827;
+            background-color: #ffffff;
+        }
+
+        /* 중앙 카운터 영역 */
+        .counter-area {
+            padding: 32px 0;
+        }
+
+        .current-count {
+            font-size: 56px;
+            font-weight: 700;
+            line-height: 1.1;
+            color: #111827;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .remaining-text {
+            margin-top: 8px;
+            font-size: 14px;
+            color: #6b7280;
+        }
+
+        /* -, + 조작 버튼 영역 */
+        .btn-group {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 16px;
+        }
+
+        .btn {
+            height: 54px;
+            border: none;
+            border-radius: 10px;
+            font-size: 24px;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            user-select: none;
+        }
+
+        .btn:active {
+            opacity: 0.85;
+        }
+
+        .btn-minus {
+            flex: 1;
+            background-color: #e5e7eb;
+            color: #374151;
+        }
+
+        .btn-plus {
+            flex: 2;
+            background-color: #111827;
+            color: #ffffff;
+        }
+
+        /* 하단 초기화 버튼 */
+        .btn-reset {
+            background: none;
+            border: none;
+            color: #9ca3af;
+            font-size: 13px;
+            padding: 6px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
+        .btn-reset:hover {
+            color: #4b5563;
+            background-color: #f9fafb;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="card">
+        <!-- 목표 설정 -->
+        <div class="goal-row">
+            <label for="goal-input">목표</label>
+            <input id="goal-input" class="goal-input" type="number" value="50" min="1" inputmode="numeric">
+            <span>바퀴</span>
+        </div>
+
+        <!-- 현재 바퀴 수 & 남은 바퀴 수 -->
+        <div class="counter-area">
+            <div id="current-count" class="current-count">0</div>
+            <div id="remaining-text" class="remaining-text">남음: 50바퀴</div>
+        </div>
+
+        <!-- -, + 버튼 -->
+        <div class="btn-group">
+            <button id="btn-minus" class="btn btn-minus" type="button" aria-label="1바퀴 감소">−</button>
+            <button id="btn-plus" class="btn btn-plus" type="button" aria-label="1바퀴 증가">+</button>
+        </div>
+
+        <!-- 초기화 버튼 -->
+        <button id="btn-reset" class="btn-reset" type="button">초기화</button>
+    </div>
+
+    <script>
+        const STORAGE_CURRENT_KEY = 'walk_laps_current';
+        const STORAGE_GOAL_KEY = 'walk_laps_goal';
+
+        const goalInput = document.getElementById('goal-input');
+        const currentCountEl = document.getElementById('current-count');
+        const remainingTextEl = document.getElementById('remaining-text');
+        const btnMinus = document.getElementById('btn-minus');
+        const btnPlus = document.getElementById('btn-plus');
+        const btnReset = document.getElementById('btn-reset');
+
+        let current = 0;
+        let goal = 50;
+
+        // localStorage에서 저장된 데이터 불러오기
+        function loadState() {
+            try {
+                const savedCurrent = localStorage.getItem(STORAGE_CURRENT_KEY);
+                const savedGoal = localStorage.getItem(STORAGE_GOAL_KEY);
+
+                if (savedGoal !== null) {
+                    const parsedGoal = parseInt(savedGoal, 10);
+                    if (!isNaN(parsedGoal) && parsedGoal >= 1) {
+                        goal = parsedGoal;
+                    }
+                }
+
+                if (savedCurrent !== null) {
+                    const parsedCurrent = parseInt(savedCurrent, 10);
+                    if (!isNaN(parsedCurrent) && parsedCurrent >= 0) {
+                        current = parsedCurrent;
+                    }
+                }
+            } catch (e) {
+                console.error('데이터 불러오기 오류:', e);
+            }
+        }
+
+        // localStorage에 현재 상태 저장하기
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_CURRENT_KEY, String(current));
+                localStorage.setItem(STORAGE_GOAL_KEY, String(goal));
+            } catch (e) {
+                console.error('데이터 저장 오류:', e);
+            }
+        }
+
+        // 화면 UI 업데이트
+        function render() {
+            goalInput.value = goal;
+            currentCountEl.textContent = current;
+
+            const remaining = Math.max(0, goal - current);
+            remainingTextEl.textContent = `남음: ${remaining}바퀴`;
+        }
+
+        // 목표 바퀴 수 수정 이벤트
+        goalInput.addEventListener('input', () => {
+            const val = parseInt(goalInput.value, 10);
+            if (!isNaN(val) && val >= 1) {
+                goal = val;
+                saveState();
+                const remaining = Math.max(0, goal - current);
+                remainingTextEl.textContent = `남음: ${remaining}바퀴`;
+            }
+        });
+
+        // 입력창 포커스 해제 시 빈 값이나 0 이하 방지
+        goalInput.addEventListener('blur', () => {
+            const val = parseInt(goalInput.value, 10);
+            if (isNaN(val) || val < 1) {
+                goal = 1;
+            }
+            saveState();
+            render();
+        });
+
+        // + 버튼 클릭
+        btnPlus.addEventListener('click', () => {
+            current += 1;
+            saveState();
+            render();
+        });
+
+        // - 버튼 클릭
+        btnMinus.addEventListener('click', () => {
+            if (current > 0) {
+                current -= 1;
+                saveState();
+                render();
+            }
+        });
+
+        // 초기화 버튼 클릭
+        btnReset.addEventListener('click', () => {
+            current = 0;
+            saveState();
+            render();
+        });
+
+        // 초기 실행
+        loadState();
+        render();
+    </script>
+</body>
+</html>
