@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>4분할 동시 재생 플레이어</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: #000;
+      color: #fff;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* 2x2 4분할 그리드 레이아웃 */
+    .grid-container {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: 1fr 1fr;
+      width: 100%;
+      height: 100%;
+      gap: 2px;
+      background-color: #222;
+    }
+
+    .video-box {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      background-color: #000;
+      overflow: hidden;
+    }
+
+    video {
+      width: 100%;
+      height: 100%;
+      /* 화면에 꽉 차게 보려면 cover, 원본 비율 유지하며 여백을 두려면 contain으로 변경하세요 */
+      object-fit: contain; 
+      display: block;
+    }
+
+    /* 각 영상 좌측 상단 라벨 및 음소거 상태 표시 */
+    .video-label {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      background: rgba(0, 0, 0, 0.6);
+      padding: 4px 10px;
+      border-radius: 4px;
+      font-size: 13px;
+      pointer-events: none;
+      transition: opacity 0.3s;
+    }
+
+    /* 우측 하단 통합 컨트롤 바 */
+    .controls {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: rgba(20, 20, 20, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      padding: 10px 16px;
+      border-radius: 8px;
+      display: flex;
+      gap: 10px;
+      z-index: 100;
+      backdrop-filter: blur(4px);
+    }
+
+    button {
+      background: #333;
+      color: #fff;
+      border: none;
+      padding: 8px 14px;
+      border-radius: 5px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 500;
+      transition: background 0.2s;
+    }
+
+    button:hover {
+      background: #555;
+    }
+
+    /* 모바일 세로 화면 대응 (필요시 1열로 변경) */
+    @media (max-width: 768px) {
+      .grid-container {
+        grid-template-columns: 1fr;
+        grid-template-rows: repeat(4, 1fr);
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="grid-container">
+    <!-- 1번 영상 (좌측 상단) -->
+    <div class="video-box">
+      <video id="vid1" src="video1.mp4" autoplay loop muted playsinline controls></video>
+      <div class="video-label">CAM 01 (소리 끄기/켜기: 클릭)</div>
+    </div>
+
+    <!-- 2번 영상 (우측 상단) -->
+    <div class="video-box">
+      <video id="vid2" src="video2.mp4" autoplay loop muted playsinline controls></video>
+      <div class="video-label">CAM 02</div>
+    </div>
+
+    <!-- 3번 영상 (좌측 하단) -->
+    <div class="video-box">
+      <video id="vid3" src="video3.mp4" autoplay loop muted playsinline controls></video>
+      <div class="video-label">CAM 03</div>
+    </div>
+
+    <!-- 4번 영상 (우측 하단) -->
+    <div class="video-box">
+      <video id="vid4" src="video4.mp4" autoplay loop muted playsinline controls></video>
+      <div class="video-label">CAM 04</div>
+    </div>
+  </div>
+
+  <!-- 통합 제어 버튼 -->
+  <div class="controls">
+    <button onclick="playAll()">전체 재생</button>
+    <button onclick="pauseAll()">전체 일시정지</button>
+    <button onclick="restartAll()">처음부터 동기화 재생</button>
+    <button onclick="toggleMuteAll()">전체 음소거/해제</button>
+  </div>
+
+  <script>
+    const videos = [
+      document.getElementById('vid1'),
+      document.getElementById('vid2'),
+      document.getElementById('vid3'),
+      document.getElementById('vid4')
+    ];
+
+    // 전체 재생
+    function playAll() {
+      videos.forEach(v => v.play());
+    }
+
+    // 전체 일시정지
+    function pauseAll() {
+      videos.forEach(v => v.pause());
+    }
+
+    // 4개 영상의 재생 시간을 0초로 맞춘 뒤 동시 재생
+    function restartAll() {
+      videos.forEach(v => {
+        v.currentTime = 0;
+        v.play();
+      });
+    }
+
+    // 전체 음소거 토글
+    function toggleMuteAll() {
+      const anyUnmuted = videos.some(v => !v.muted);
+      videos.forEach(v => {
+        v.muted = anyUnmuted;
+      });
+    }
+  </script>
+
+</body>
+</html>
